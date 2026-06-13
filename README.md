@@ -78,6 +78,36 @@ Processing is idempotent: each audio file's sha256 is recorded in
 `sessions`, so re-running `process` or re-dropping a file into `inbox/`
 never reprocesses it.
 
+## Watching a Google Drive folder
+
+`translator watch` defaults to a **polling** watcher rather than the
+FSEvents-based (`watchdog`) one, because macOS FSEvents does not reliably
+fire for files that arrive via cloud sync (e.g. an audio file recorded on
+your iPhone with Plaud, uploaded to Drive, and synced down to this Mac).
+Google Drive for Desktop can also present files as online-only placeholders
+or write them incrementally while syncing.
+
+To use this:
+
+- Set `INBOX_DIR` in `.env` to a folder inside your Google Drive for Desktop
+  mount, e.g.:
+  ```
+  INBOX_DIR=/Users/<you>/Library/CloudStorage/GoogleDrive-<acct>/My Drive/Translator
+  ```
+- Run `translator watch` (polling is the default, every 15s — override with
+  `--interval`).
+- Drop audio into that Drive folder from any device. Once it finishes
+  syncing down to this Mac, the watcher picks it up automatically.
+
+The polling watcher applies a **file-stability guard**: a file is only
+considered "ready" once its size is unchanged across two consecutive scans,
+and files with sync-in-progress suffixes (`.tmp`, `.partial`,
+`.crdownload`, `.driveupload`, `.drivedownload`) or `0` bytes are ignored.
+This avoids transcribing a half-synced file.
+
+If you'd rather use the FSEvents-based watcher (e.g. for a local, non-cloud
+`inbox/` folder), pass `--fsevents`.
+
 ## Data model
 
 - **sessions** — one row per audio file processed (dedup key: sha256).

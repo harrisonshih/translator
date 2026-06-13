@@ -42,7 +42,7 @@ class Config:
         default_factory=lambda: os.getenv("ANALYZER_MODEL", "")
     )
     inbox_dir: Path = field(
-        default_factory=lambda: Path(os.getenv("INBOX_DIR", "./inbox")).resolve()
+        default_factory=lambda: Path(os.getenv("INBOX_DIR", "./inbox")).expanduser().resolve()
     )
     whisper_bin: str = field(
         default_factory=lambda: os.getenv("WHISPER_BIN", "whisper-cli")

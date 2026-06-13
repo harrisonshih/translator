@@ -24,6 +24,11 @@ logger = logging.getLogger(__name__)
 
 AUDIO_EXTENSIONS = {".m4a", ".mp3", ".wav", ".aac", ".flac"}
 
+# Suffixes used by cloud-sync clients (Google Drive for Desktop, browsers,
+# etc.) for files that are not yet fully synced/written. Never treat these
+# as ready.
+SKIP_SUFFIXES = {".tmp", ".partial", ".crdownload", ".driveupload", ".drivedownload"}
+
 
 def sha256_of_file(path: Path) -> str:
     h = hashlib.sha256()
@@ -210,3 +215,94 @@ def watch_inbox(
     except KeyboardInterrupt:
         observer.stop()
     observer.join()
+
+
+def find_ready_files(inbox_dir: Path, size_cache: dict[Path, int]) -> list[Path]:
+    """Return audio files that look fully synced & size-stable since last scan.
+
+    A file is "ready" when: its suffix is in `AUDIO_EXTENSIONS`, its name
+    doesn't start with `.`, its suffix is not in `SKIP_SUFFIXES`, its size is
+    > 0, AND its size is unchanged from the previous scan
+    (`size_cache[path] == current size`).
+
+    Files seen for the first time are recorded in `size_cache` but not
+    returned — we need at least one polling interval of size stability
+    before treating a file as fully synced (cloud-sync clients write files
+    incrementally or present partial placeholders).
+
+    `size_cache` is updated in place: new/changed sizes are recorded, and
+    entries for files that have disappeared since the last scan are pruned.
+    """
+    ready: list[Path] = []
+    seen: set[Path] = set()
+
+    for path in inbox_dir.rglob("*"):
+        # Skip hidden directories/files (and anything inside them) — rglob
+        # walks into hidden dirs too, so check every part of the relative path.
+        try:
+            rel_parts = path.relative_to(inbox_dir).parts
+        except ValueError:
+            rel_parts = path.parts
+        if any(part.startswith(".") for part in rel_parts):
+            continue
+
+        if not path.is_file():
+            continue
+        if path.suffix.lower() not in AUDIO_EXTENSIONS:
+            continue
+        if path.suffix.lower() in SKIP_SUFFIXES:
+            continue
+
+        try:
+            size = path.stat().st_size
+        except OSError:
+            continue
+        if size <= 0:
+            continue
+
+        seen.add(path)
+        previous = size_cache.get(path)
+        if previous is not None and previous == size:
+            ready.append(path)
+        size_cache[path] = size
+
+    # Prune entries for files that have disappeared.
+    for path in list(size_cache):
+        if path not in seen:
+            del size_cache[path]
+
+    return ready
+
+
+def poll_inbox(
+    conn: sqlite3.Connection,
+    inbox_dir: Path,
+    analyzer: Analyzer,
+    whisper_bin: str,
+    whisper_model: Path,
+    interval: float = 15.0,
+) -> None:
+    """Block, polling `inbox_dir` for size-stable audio files and processing them.
+
+    More robust than `watch_inbox` against cloud-sync filesystems (e.g.
+    Google Drive for Desktop), where FSEvents may not fire reliably and
+    files can appear as online-only placeholders or be written
+    incrementally as they sync down.
+
+    `process_file` already dedupes against the DB via sha256, so repeatedly
+    polling an already-processed file is a cheap no-op skip.
+    """
+    inbox_dir.mkdir(parents=True, exist_ok=True)
+    size_cache: dict[Path, int] = {}
+    logger.info("Polling %s every %ss for new audio... (Ctrl-C to stop)", inbox_dir, interval)
+    try:
+        while True:
+            for path in find_ready_files(inbox_dir, size_cache):
+                try:
+                    status = process_file(conn, path, analyzer, whisper_bin, whisper_model)
+                    logger.info("poll: %s -> %s", path, status)
+                except Exception:
+                    logger.exception("poll: unexpected error processing %s", path)
+            time.sleep(interval)
+    except KeyboardInterrupt:
+        pass

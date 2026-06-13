@@ -19,7 +19,7 @@ from config import Config, get_config  # noqa: E402
 
 from translator.analyze.base import Analyzer  # noqa: E402
 from translator.analyze.factory import make_analyzer  # noqa: E402
-from translator.ingest.watcher import process_path, watch_inbox  # noqa: E402
+from translator.ingest.watcher import poll_inbox, process_path, watch_inbox  # noqa: E402
 from translator.review.report import generate_report  # noqa: E402
 from translator.srs.scheduler import CardState, review as srs_review  # noqa: E402
 from translator.store import db  # noqa: E402
@@ -97,22 +97,59 @@ def process(path: Path = typer.Argument(..., help="Audio file or directory to pr
 
 
 @app.command()
-def watch() -> None:
-    """Watch INBOX_DIR; on new audio files, run the full pipeline."""
+def watch(
+    interval: float = typer.Option(
+        15.0, "--interval", help="Polling interval in seconds (polling mode only)."
+    ),
+    fsevents: bool = typer.Option(
+        False,
+        "--fsevents/--no-fsevents",
+        help=(
+            "Use FSEvents-based (watchdog) watching instead of polling. "
+            "Polling is the default and is recommended for cloud-synced "
+            "folders (e.g. Google Drive for Desktop), where FSEvents may "
+            "not fire reliably."
+        ),
+    ),
+) -> None:
+    """Watch INBOX_DIR; on new audio files, run the full pipeline.
+
+    Defaults to a polling watcher with a file-stability guard, which is
+    reliable against cloud-sync filesystems (Google Drive for Desktop,
+    etc.). Pass --fsevents to use the watchdog-based watcher instead.
+    """
     cfg = get_config()
     cfg.ensure_dirs()
+
+    inbox_dir = cfg.inbox_dir
+    if not inbox_dir.exists():
+        typer.echo(f"Inbox directory does not exist: {inbox_dir}", err=True)
+        raise typer.Exit(code=1)
 
     conn = db.get_connection(cfg.db_path)
     db.init_db(conn)
 
     analyzer = _get_analyzer(cfg)
-    watch_inbox(
-        conn,
-        inbox_dir=cfg.inbox_dir,
-        analyzer=analyzer,
-        whisper_bin=cfg.whisper_bin,
-        whisper_model=cfg.whisper_model,
-    )
+
+    if fsevents:
+        typer.echo(f"Watching {inbox_dir} for new audio files (fsevents mode)...")
+        watch_inbox(
+            conn,
+            inbox_dir=inbox_dir,
+            analyzer=analyzer,
+            whisper_bin=cfg.whisper_bin,
+            whisper_model=cfg.whisper_model,
+        )
+    else:
+        typer.echo(f"Watching {inbox_dir} for new audio files (polling mode, every {interval}s)...")
+        poll_inbox(
+            conn,
+            inbox_dir=inbox_dir,
+            analyzer=analyzer,
+            whisper_bin=cfg.whisper_bin,
+            whisper_model=cfg.whisper_model,
+            interval=interval,
+        )
     conn.close()
 
 
