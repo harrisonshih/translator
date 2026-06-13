@@ -4,6 +4,13 @@ Personal Mandarin-learning tool. The owner is conversationally fluent but has we
 
 > Read this file + `NOTES.md` at the start of every session. `NOTES.md` holds live state (what was last done / what's next). Update `NOTES.md` as you work — that's how context survives between sessions without replaying a transcript.
 
+## Account anchor — IMPORTANT
+
+This project anchors to the **personal `harrison.shih@gmail.com`** Google account. The inbox is its Google Drive for Desktop mount:
+`~/Library/CloudStorage/GoogleDrive-harrison.shih@gmail.com/My Drive/Translator`
+
+The globally-connected Drive/Gmail MCP is the **landlord** account (`liveoncastro@gmail.com`) — it will NOT see this project's Drive files (it 404s). For anything Drive/Gmail here, use the **local personal mount**, not the MCP. Never route this project's data through the landlord account.
+
 ## Pipeline (offline-first, file-in / deck-out)
 
 ```
