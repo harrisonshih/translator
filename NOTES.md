@@ -6,12 +6,14 @@
 - Scaffolded the full project (15 modules, SQLite schema, SM-2 SRS, typer CLI, README, setup script). Committed on `main`.
 - Verified: `translator --help` (7 commands), DB schema applies idempotently, SM-2 intervals advance + lapse + promote-to-mastered correctly.
 - Added `CLAUDE.md` + this `NOTES.md` for cross-session context.
+- **Hardened the analyzer (the brain), Opus-authored:** rewrote `analyze/prompt.py` with a sharp gap rubric + the key slip-vs-gap rule (don't flag basic words spoken in English, e.g. 三/贵) + a pinned worked few-shot example; switched `claude.py` to a multi-turn `build_messages()` (few-shot + transcript).
+- **Built offline eval harness:** `tests/fixtures/*.txt` (4 realistic Chinglish transcripts: landlord, errands, feelings, restaurant) + `tests/fixtures/EXPECTED.md` (golden gaps, incl. what should NOT surface) + `tests/eval_analyzer.py` (dry mode w/o key checks prompt+parser+structure; live mode runs analyzer over fixtures). Dry eval passes.
 
 ## Next up (in order)
 1. Run `./scripts/setup.sh` — installs whisper-cpp/ffmpeg, downloads ggml-large-v3 (~3GB). **Owner action.**
 2. `cp .env.example .env`, set `ANTHROPIC_API_KEY`. **Owner action.**
-3. Record one short Chinglish snippet, drop in `inbox/`, run `translator process inbox/` — first real end-to-end test of transcribe → analyze → store.
-4. Eyeball the mined gaps for quality; tune the analyzer prompt in `src/translator/analyze/prompt.py` if gaps are noisy or missing real ones.
+3. **Tune the brain with NO audio needed:** `python tests/eval_analyzer.py` (with key set) → compare gaps vs `tests/fixtures/EXPECTED.md` → iterate on `analyze/prompt.py`. Do this before bothering with whisper.
+4. Then record one short Chinglish snippet → `inbox/` → `translator process inbox/` for the first real transcribe→analyze→store run.
 5. Decide whether to pin `-l zh` vs `-l auto` after seeing real transcription quality.
 
 ## Open questions / decisions pending

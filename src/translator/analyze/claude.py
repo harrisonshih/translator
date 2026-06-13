@@ -9,7 +9,7 @@ import re
 from anthropic import Anthropic
 
 from translator.analyze.base import AnalysisResult, Analyzer, Gap, Utterance
-from translator.analyze.prompt import SYSTEM_PROMPT, build_user_message
+from translator.analyze.prompt import SYSTEM_PROMPT, build_messages
 
 logger = logging.getLogger(__name__)
 
@@ -45,14 +45,12 @@ class ClaudeAnalyzer(Analyzer):
         self.temperature = temperature
 
     def analyze(self, transcript: str) -> AnalysisResult:
-        user_message = build_user_message(transcript)
-
         response = self.client.messages.create(
             model=self.model,
             max_tokens=self.max_tokens,
             temperature=self.temperature,
             system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": user_message}],
+            messages=build_messages(transcript),
         )
 
         raw_text = "".join(
