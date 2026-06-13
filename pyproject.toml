@@ -1,0 +1,21 @@
+[project]
+name = "translator"
+version = "0.1.0"
+description = "Chinglish vocab-gap pipeline: transcribe, analyze, and build a spaced-repetition deck of real Mandarin gaps"
+requires-python = ">=3.11"
+dependencies = [
+    "anthropic>=0.39",
+    "typer>=0.12",
+    "watchdog>=5.0",
+    "python-dotenv>=1.0",
+]
+
+[project.scripts]
+translator = "translator.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/translator"]

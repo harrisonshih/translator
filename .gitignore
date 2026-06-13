@@ -1,0 +1,11 @@
+.venv/
+inbox/*
+!inbox/.gitkeep
+data/
+*.db
+.env
+__pycache__/
+*.pyc
+models/*
+!models/.gitkeep
+review/*.md
