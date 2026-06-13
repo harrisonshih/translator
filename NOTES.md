@@ -16,6 +16,11 @@
 4. Then record one short Chinglish snippet → `inbox/` → `translator process inbox/` for the first real transcribe→analyze→store run.
 5. Decide whether to pin `-l zh` vs `-l auto` after seeing real transcription quality.
 
+## Analyzer backend (fungible)
+- `ANALYZER_BACKEND=openrouter|claude` in `.env`; default openrouter + `qwen/qwen-2.5-72b-instruct`. Adapters: `analyze/openrouter.py`, `analyze/claude.py`, picked by `analyze/factory.py:make_analyzer`.
+- **Qwen-2.5-72b quality read (2026-06-13, live eval vs EXPECTED.md):** strong recall + clean structure, but weaker conservatism than rubric — flagged beginner slips that should be skipped (贵/expensive, 菜/dish, 付/pay, 休息/take-a-break). One pinyin bug: 包裹 → "guǒbāo" (should be bāoguǒ). Verdict: ~80% there, fine to start; Claude likely tighter. A/B later.
+- **Two cheap levers to clean Qwen up (not yet done):** (1) strengthen/blocklist the conservatism instruction in `prompt.py`; (2) add a deterministic HSK1-2 stoplist post-filter in the pipeline (drop 贵/菜/三/两/付/你/我… before storage) — model-agnostic safety net, worth having regardless.
+
 ## Open questions / decisions pending
 - Analyzer prompt quality is unproven on real Chinglish — expect to iterate after the first few sessions.
 - Whether to keep raw audio in an archive dir after processing, or delete post-transcription (privacy vs. re-analysis later).
