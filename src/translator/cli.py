@@ -17,7 +17,8 @@ if str(_PROJECT_ROOT) not in sys.path:
 
 from config import Config, get_config  # noqa: E402
 
-from translator.analyze.claude import ClaudeAnalyzer  # noqa: E402
+from translator.analyze.base import Analyzer  # noqa: E402
+from translator.analyze.factory import make_analyzer  # noqa: E402
 from translator.ingest.watcher import process_path, watch_inbox  # noqa: E402
 from translator.review.report import generate_report  # noqa: E402
 from translator.srs.scheduler import CardState, review as srs_review  # noqa: E402
@@ -29,8 +30,8 @@ logger = logging.getLogger(__name__)
 app = typer.Typer(help="Chinglish vocab-gap pipeline: transcribe, analyze, drill.")
 
 
-def _get_analyzer(cfg: Config) -> ClaudeAnalyzer:
-    return ClaudeAnalyzer(api_key=cfg.anthropic_api_key, model=cfg.analyzer_model)
+def _get_analyzer(cfg: Config) -> Analyzer:
+    return make_analyzer(cfg)
 
 
 @app.command()

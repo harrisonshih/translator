@@ -47,3 +47,36 @@ class Analyzer(Protocol):
         responsible for catching and marking the session as 'error'.
         """
         ...
+
+
+def result_from_data(data: dict, raw_text: str) -> AnalysisResult:
+    """Build an `AnalysisResult` from a parsed analyzer response dict.
+
+    Shared by all backends so the utterance/gap mapping logic — and its
+    defaults — stay consistent regardless of which model produced `data`.
+    """
+    utterances = [
+        Utterance(
+            idx=u.get("idx", i),
+            raw_text=u.get("raw_text", ""),
+            natural_zh=u.get("natural_zh", ""),
+            english_gloss=u.get("english_gloss", ""),
+        )
+        for i, u in enumerate(data.get("utterances", []))
+    ]
+
+    gaps = [
+        Gap(
+            hanzi=g.get("hanzi", ""),
+            pinyin=g.get("pinyin", ""),
+            english=g.get("english", ""),
+            pos=g.get("pos", ""),
+            category=g.get("category", "vocab"),
+            natural_example=g.get("natural_example", ""),
+            your_attempt=g.get("your_attempt", ""),
+        )
+        for g in data.get("gaps", [])
+        if g.get("hanzi")
+    ]
+
+    return AnalysisResult(utterances=utterances, gaps=gaps, raw_response=raw_text)

@@ -1,33 +1,45 @@
 #!/usr/bin/env python3
 """Offline eval harness for the gap analyzer.
 
-Two modes, chosen automatically:
+Two modes, chosen automatically based on the configured backend
+(`ANALYZER_BACKEND`, default "openrouter"):
 
-  * No ANTHROPIC_API_KEY  -> "dry" mode: confirms the prompt assembles, the
-    few-shot example parses, and the dataclass mapping holds. Zero network,
-    zero cost. Good for catching prompt/parsing regressions in CI.
+  * No API key for the configured backend -> "dry" mode: confirms the
+    prompt assembles, the few-shot example parses, and the dataclass
+    mapping holds. Zero network, zero cost. Good for catching
+    prompt/parsing regressions in CI.
 
-  * ANTHROPIC_API_KEY set  -> "live" mode: runs the real Claude analyzer over
-    every fixture in tests/fixtures/*.txt, pretty-prints the mined gaps, and
-    runs structural sanity checks (hanzi is actually CJK, category valid,
-    no English leaking into the hanzi field). Compare output against
-    tests/fixtures/EXPECTED.md by eye to tune the prompt.
+  * API key present (OPENROUTER_API_KEY for the openrouter backend, or
+    ANTHROPIC_API_KEY for the claude backend) -> "live" mode: runs the
+    real analyzer over every fixture in tests/fixtures/*.txt,
+    pretty-prints the mined gaps, and runs structural sanity checks
+    (hanzi is actually CJK, category valid, no English leaking into the
+    hanzi field). Compare output against tests/fixtures/EXPECTED.md by
+    eye to tune the prompt.
 
 Run:  python tests/eval_analyzer.py          (from the repo root, venv active)
 """
 
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path
 
-# Make the package importable when run as a plain script.
+# Make the package (and root-level config.py) importable when run as a
+# plain script.
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT))
+
+from dotenv import load_dotenv  # noqa: E402
+
+load_dotenv(ROOT / ".env")
+
+from config import get_config  # noqa: E402
 
 from translator.analyze.base import Gap  # noqa: E402
-from translator.analyze.claude import _parse_json_response  # noqa: E402
+from translator.analyze.factory import make_analyzer  # noqa: E402
+from translator.analyze.parsing import _parse_json_response  # noqa: E402
 from translator.analyze.prompt import (  # noqa: E402
     FEW_SHOT_OUTPUT,
     build_messages,
@@ -67,7 +79,7 @@ def check_gaps(gaps: list[Gap], label: str) -> list[str]:
 
 
 def dry_run() -> int:
-    print("DRY mode (no ANTHROPIC_API_KEY) — checking prompt + parser only.\n")
+    print("DRY mode (no API key for the configured backend) — checking prompt + parser only.\n")
 
     msgs = build_messages("我今天很 tired。")
     assert msgs[0]["role"] == "user" and msgs[1]["role"] == "assistant", "few-shot turns malformed"
@@ -85,16 +97,14 @@ def dry_run() -> int:
             print("    -", w)
         return 1
     print("  ✓ pinned few-shot example passes all structural checks")
-    print("\nSet ANTHROPIC_API_KEY to run the live quality eval over the fixtures.")
+    print("\nSet OPENROUTER_API_KEY (or ANTHROPIC_API_KEY for the claude backend) "
+          "to run the live quality eval over the fixtures.")
     return 0
 
 
-def live_run() -> int:
-    from translator.analyze.claude import ClaudeAnalyzer
-
-    model = os.environ.get("ANALYZER_MODEL", "claude-sonnet-4-6")
-    analyzer = ClaudeAnalyzer(api_key=os.environ["ANTHROPIC_API_KEY"], model=model)
-    print(f"LIVE mode — model={model}\n")
+def live_run(cfg) -> int:
+    analyzer = make_analyzer(cfg)
+    print(f"LIVE mode — backend={cfg.analyzer_backend} model={cfg.analyzer_model}\n")
 
     fixtures = sorted(FIXTURE_DIR.glob("*.txt"))
     if not fixtures:
@@ -124,8 +134,15 @@ def live_run() -> int:
 
 
 def main() -> int:
-    if os.environ.get("ANTHROPIC_API_KEY"):
-        return live_run()
+    cfg = get_config()
+
+    has_key = (
+        (cfg.analyzer_backend == "openrouter" and cfg.openrouter_api_key)
+        or (cfg.analyzer_backend == "claude" and cfg.anthropic_api_key)
+    )
+
+    if has_key:
+        return live_run(cfg)
     return dry_run()
 
 
