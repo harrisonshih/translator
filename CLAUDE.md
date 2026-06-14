@@ -6,10 +6,9 @@ Personal Mandarin-learning tool. The owner is conversationally fluent but has we
 
 ## Account anchor — IMPORTANT
 
-This project anchors to the **personal `harrison.shih@gmail.com`** Google account. The inbox is its Google Drive for Desktop mount:
-`~/Library/CloudStorage/GoogleDrive-harrison.shih@gmail.com/My Drive/Translator`
+This project anchors to the owner's **personal** Google account — a separate **landlord/property-management** Google account is used for other projects and must never be used here (it can't see this project's Drive files; calls to it will 404).
 
-The globally-connected Drive/Gmail MCP is the **landlord** account (`liveoncastro@gmail.com`) — it will NOT see this project's Drive files (it 404s). For anything Drive/Gmail here, use the **local personal mount**, not the MCP. Never route this project's data through the landlord account.
+Account-specific details (which account, the real Drive mount path) are kept out of this repo. They live in `account.md` inside this project's Drive folder — the same folder set as `INBOX_DIR` in `.env`, synced across devices — read that file at the start of a session for the actual paths/identifiers. `.env` (gitignored) also has `INBOX_DIR` pointing at the real mount.
 
 ## Pipeline (offline-first, file-in / deck-out)
 
