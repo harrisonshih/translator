@@ -9,3 +9,8 @@ __pycache__/
 models/*
 !models/.gitkeep
 review/*.md
+
+# Local cross-provider handoffs (not application data or publishable artifacts).
+/.agent/
+
+.DS_Store
